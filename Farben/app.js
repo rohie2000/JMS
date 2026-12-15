@@ -114,6 +114,7 @@ const score = document.querySelector("#score");
 const repeatButton = document.querySelector("#repeat");
 const nextButton = document.querySelector("#next");
 const voiceTestButton = document.querySelector("#voice-test");
+const voiceStatus = document.querySelector("#voice-status");
 const autoSpeak = document.querySelector("#auto-speak");
 const levelFilter = document.querySelector("#level-filter");
 const tabs = document.querySelectorAll(".tab");
@@ -139,7 +140,8 @@ function unlockSpeech() {
 
 function speak(text, bypassLock = false, options = {}) {
   if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
-    setFeedback("Sprachausgabe nicht verfügbar. Bitte Lautstärke und Browsereinstellungen prüfen.", "try");
+    voiceStatus.textContent = "Sprachausgabe nicht verfügbar. Bitte Lautstärke und Browsereinstellungen prüfen.";
+    setFeedback(voiceStatus.textContent, "try");
     if (options.onend) options.onend();
     return;
   }
@@ -167,12 +169,18 @@ function speak(text, bypassLock = false, options = {}) {
     if (token !== state.speechToken) return;
     state.currentUtterance = null;
     if (!["interrupted", "canceled"].includes(event.error)) {
-      setFeedback("Die Sprachausgabe konnte gerade nicht gestartet werden.", "try");
+      voiceStatus.textContent = "Die Sprachausgabe konnte gerade nicht gestartet werden.";
+      setFeedback(voiceStatus.textContent, "try");
     }
     if (options.onend) options.onend();
   };
-  window.speechSynthesis.resume();
-  window.speechSynthesis.speak(utterance);
+  try {
+    window.speechSynthesis.resume();
+    window.speechSynthesis.speak(utterance);
+  } catch (error) {
+    voiceStatus.textContent = "Die Sprachausgabe konnte gerade nicht gestartet werden.";
+    if (options.onend) options.onend();
+  }
 }
 
 function speakAndContinue(text, callback, pause = 700) {
@@ -543,6 +551,7 @@ nextButton.addEventListener("click", () => {
 });
 voiceTestButton.addEventListener("click", () => {
   unlockSpeech();
+  voiceStatus.textContent = "Stimmtest gestartet. Bitte Lautstärke prüfen, falls du nichts hörst.";
   speak("Hallo. Ich helfe dir beim Üben der Farben.");
 });
 levelFilter.addEventListener("change", (event) => {

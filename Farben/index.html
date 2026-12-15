@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Farben</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=20261215-2">
 </head>
 <body>
   <main class="app-shell">
@@ -21,12 +21,15 @@
           <input id="auto-speak" type="checkbox" checked>
           <span>Automatisch sprechen</span>
         </label>
+        <p id="voice-status" class="voice-status" role="status" aria-live="polite"></p>
       </div>
     </section>
 
     <section class="start-controls">
       <button class="primary-button" id="start-game" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="currentColor" opacity=".18"/><path d="M12 8.5v15l12-7.5z" fill="currentColor"/></svg><span>Spiel starten</span></button>
-      <p class="small-note">Drücke auf „Spiel starten“, um loszulegen.</p>
+      <div class="color-preview" aria-label="Farben: Rot, Orange, Gelb, Grün, Blau und Lila">
+        <span style="--swatch: #d62828"></span><span style="--swatch: #f77f00"></span><span style="--swatch: #ffd166"></span><span style="--swatch: #2a9d8f"></span><span style="--swatch: #1269b0"></span><span style="--swatch: #8338ec"></span>
+      </div>
     </section>
 
     <div id="game-view" class="game-view" hidden>
@@ -70,6 +73,6 @@
     </footer>
   </main>
 
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20261215-2"></script>
 </body>
 </html>
