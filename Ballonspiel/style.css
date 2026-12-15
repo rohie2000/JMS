@@ -582,7 +582,7 @@ input:focus-visible {
   }
 
   to {
-    transform: translate3d(10px, -122vh, 0) rotate(3deg);
+    transform: translate3d(10px, calc(-100vh - 200px), 0) rotate(3deg);
   }
 }
 
@@ -654,5 +654,68 @@ input:focus-visible {
 
   100% {
     transform: scale(1);
+  }
+}
+
+/* Während einer Runde bekommt das Spielfeld fast den gesamten Bildschirm. */
+body.playing {
+  overflow: hidden;
+}
+
+body.playing .activity-panel {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  min-height: 0;
+  padding: 12px;
+  background: var(--page);
+}
+
+body.playing .balloon-shell {
+  height: 100%;
+  height: 100dvh;
+  height: calc(100dvh - 24px);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+body.playing .balloon-info {
+  padding: 10px 14px;
+}
+
+body.playing .balloon-info .small-note {
+  display: none;
+}
+
+body.playing .balloon-board {
+  min-height: 0;
+}
+
+.game-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 780px) {
+  body.playing .balloon-info {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  body.playing .balloon-info h2 {
+    font-size: 1.1rem;
+  }
+
+  body.playing .balloon-status {
+    gap: 4px;
+  }
+
+  body.playing .balloon-status strong,
+  body.playing .balloon-status span {
+    min-width: 0;
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 0.9rem;
   }
 }

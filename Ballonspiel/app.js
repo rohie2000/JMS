@@ -376,6 +376,7 @@ function spawnBalloon() {
 
 function startRound() {
   clearRound();
+  document.body.classList.add("playing");
   state.round += 1;
   setScore(0);
   taskText.textContent = "Fange Ballone in Rot, Blau, Gelb und Grün.";
@@ -393,15 +394,36 @@ function startRound() {
           <span id="balloon-color-text">Los geht's!</span>
         </div>
       </div>
+      <div class="game-controls">
+        <button class="primary-button" id="play-again" type="button">Neu starten</button>
+        <button class="secondary-button" id="leave-game" type="button">Zurück zur Übersicht</button>
+      </div>
       <div class="balloon-board" id="balloon-board" aria-label="Ballonspielbereich"></div>
     </section>
   `;
+  panel.querySelector("#play-again").addEventListener("click", startRound);
+  panel.querySelector("#leave-game").addEventListener("click", leaveGame);
+  panel.querySelector("#leave-game").focus();
   spawnBalloon();
   state.intervalId = window.setInterval(spawnBalloon, 950);
   if (autoSpeak.checked) {
     speak("Fange die Ballone. Höre die Grundfarben und sammle bis zehn Punkte.");
   }
 }
+
+function leaveGame() {
+  clearRound();
+  document.body.classList.remove("playing");
+  panel.innerHTML = '<p class="small-note">Drücke auf „Spiel starten“, um loszulegen.</p>';
+  setFeedback("Bereit.");
+  restartButton.focus();
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.body.classList.contains("playing")) {
+    leaveGame();
+  }
+});
 
 repeatButton.addEventListener("click", () => {
   unlockSpeech();
@@ -433,5 +455,3 @@ if ("speechSynthesis" in window) {
   window.addEventListener("keydown", unlockSpeech, { once: true });
   window.addEventListener("touchstart", unlockSpeech, { once: true });
 }
-
-startRound();
