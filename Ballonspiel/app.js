@@ -11,7 +11,6 @@ const state = {
   score: 0,
   voices: [],
   speechUnlocked: false,
-  speechPrimed: false,
   pendingSpeech: null,
   intervalId: null,
   balloonId: 0,
@@ -43,122 +42,72 @@ function pickRandom(items) {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-function queueSpeech(text, options = {}) {
-  state.pendingSpeech = { text, options };
-}
-
-function flushPendingSpeech() {
-  if (!state.pendingSpeech) {
-    return;
-  }
-  const pending = state.pendingSpeech;
-  state.pendingSpeech = null;
-  speak(pending.text, true, pending.options);
-}
-
 function pickGermanVoice() {
   return state.voices.find((voice) => voice.lang?.toLowerCase() === "de-de")
     || state.voices.find((voice) => voice.lang?.toLowerCase().startsWith("de"))
-    || state.voices[0]
     || null;
 }
 
 function loadVoices() {
-  if (!("speechSynthesis" in window)) {
-    return;
-  }
-  const voices = window.speechSynthesis.getVoices();
-  if (Array.isArray(voices) && voices.length > 0) {
-    state.voices = voices;
-  }
-}
-
-function primeSpeech() {
-  if (!("speechSynthesis" in window) || state.speechPrimed) {
-    return;
-  }
-  state.speechPrimed = true;
-  try {
-    const utterance = new SpeechSynthesisUtterance(" ");
-    utterance.lang = "de-DE";
-    utterance.volume = 0;
-    const germanVoice = pickGermanVoice();
-    if (germanVoice) {
-      utterance.voice = germanVoice;
-    }
-    window.speechSynthesis.speak(utterance);
-  } catch (error) {
-    state.speechPrimed = false;
+  if ("speechSynthesis" in window) {
+    state.voices = window.speechSynthesis.getVoices();
   }
 }
 
 function unlockSpeech() {
-  if (!("speechSynthesis" in window)) {
-    return;
-  }
+  if (!("speechSynthesis" in window)) return;
   state.speechUnlocked = true;
   loadVoices();
-  window.speechSynthesis.resume();
-  if (!state.speechPrimed && !state.pendingSpeech) {
-    primeSpeech();
+  if (state.pendingSpeech) {
+    const pending = state.pendingSpeech;
+    state.pendingSpeech = null;
+    speak(pending.text, true, pending.options);
   }
-  flushPendingSpeech();
 }
 
 function speak(text, bypassLock = false, options = {}) {
-  const { interrupt = true, onend = null, retry = true } = options;
-
-  if (!("speechSynthesis" in window)) {
-    setFeedback("Dieser Browser unterstützt hier keine Sprachausgabe.", "try");
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+    speechError();
     return;
   }
-
-  if (!text) {
-    return;
-  }
-
+  if (!text) return;
   if (!state.speechUnlocked && !bypassLock) {
-    queueSpeech(text, options);
+    state.pendingSpeech = { text, options };
     return;
   }
 
-  loadVoices();
-
-  if (interrupt) {
-    window.speechSynthesis.cancel();
-  }
-
-  window.speechSynthesis.resume();
-  const utterance = new SpeechSynthesisUtterance(text);
+  // Invalidate callbacks before cancellation: an old utterance must never
+  // restart and interrupt the new one.
   const token = ++state.speechToken;
+  window.speechSynthesis.cancel();
+  loadVoices();
+  const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "de-DE";
   utterance.rate = 0.92;
-  utterance.pitch = 1;
   utterance.volume = 1;
-  const germanVoice = pickGermanVoice();
-  if (germanVoice) {
-    utterance.voice = germanVoice;
-  }
+  const voice = pickGermanVoice();
+  if (voice) utterance.voice = voice;
+  state.currentUtterance = utterance;
   utterance.onend = () => {
-    if (token !== state.speechToken) {
-      return;
-    }
-    if (typeof onend === "function") {
-      onend();
-    }
+    if (token !== state.speechToken) return;
+    state.currentUtterance = null;
+    if (typeof options.onend === "function") options.onend();
   };
   utterance.onerror = (event) => {
-    if (retry && ["interrupted", "canceled", "audio-busy"].includes(event?.error)) {
-      window.setTimeout(() => {
-        speak(text, true, { ...options, retry: false });
-      }, 120);
-      return;
-    }
-    if (typeof onend === "function") {
-      onend();
-    }
+    if (token !== state.speechToken) return;
+    state.currentUtterance = null;
+    if (!["interrupted", "canceled"].includes(event.error)) speechError();
+    if (typeof options.onend === "function") options.onend();
   };
+  window.speechSynthesis.resume();
   window.speechSynthesis.speak(utterance);
+}
+
+function speechError() {
+  const message = "Sprachausgabe nicht verfügbar. Bitte Lautstärke und Browsereinstellungen prüfen.";
+  setFeedback(message, "try");
+  const gameMessage = document.querySelector("#balloon-color-text");
+  if (gameMessage) gameMessage.textContent = message;
 }
 
 function playMouseBeep() {
@@ -308,6 +257,10 @@ function finishRound() {
   taskText.textContent = "10 Punkte geschafft. Die Maus ist da.";
   setFeedback("Super. Du hast 10 Punkte erreicht. Die Maus macht pieps.", "good");
   updateCaughtText("Geschafft!");
+  if (!autoSpeak.checked) {
+    playMouseBeep();
+    return;
+  }
   speak("Super. Zehn Punkte geschafft. Pieps.", false, {
     onend: () => {
       playMouseBeep();
@@ -362,8 +315,10 @@ function spawnBalloon() {
     balloon.classList.add("is-popped");
     updateCaughtText(color.name);
     addPoint();
-    setFeedback(`Treffer. Das ist ${color.name}.`, "good");
-    speak(color.name, false);
+    if (!state.finished) {
+      setFeedback(`Treffer. Das ist ${color.name}.`, "good");
+      if (autoSpeak.checked) speak(color.name);
+    }
     window.setTimeout(() => balloon.remove(), 360);
   });
 
@@ -395,8 +350,8 @@ function startRound() {
         </div>
       </div>
       <div class="game-controls">
-        <button class="primary-button" id="play-again" type="button">Neu starten</button>
-        <button class="secondary-button" id="leave-game" type="button">Zurück zur Übersicht</button>
+        <button class="primary-button" id="play-again" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M26 16a10 10 0 1 1-3-7M26 4v7h-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Neu starten</span></button>
+        <button class="secondary-button" id="leave-game" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15 16 5l12 10M8 13v13h16V13M13 26v-8h6v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Zurück zur Übersicht</span></button>
       </div>
       <div class="balloon-board" id="balloon-board" aria-label="Ballonspielbereich"></div>
     </section>
@@ -414,6 +369,9 @@ function startRound() {
 function leaveGame() {
   clearRound();
   document.body.classList.remove("playing");
+  state.pendingSpeech = null;
+  state.speechToken += 1;
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   panel.innerHTML = '<p class="small-note">Drücke auf „Spiel starten“, um loszulegen.</p>';
   setFeedback("Bereit.");
   restartButton.focus();

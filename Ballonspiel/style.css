@@ -719,3 +719,20 @@ body.playing .balloon-board {
     font-size: 0.9rem;
   }
 }
+
+/* Große Symbole unterstützen Kinder, die noch nicht lesen können. */
+.primary-button,
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+}
+
+.button-icon {
+  display: block;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+}
