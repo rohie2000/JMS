@@ -531,7 +531,9 @@ input:focus-visible {
   }
 }
 
-.start-controls { margin: 26px 0 20px; }
+.start-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin: 26px 0 20px; }
+.tool-preview { display: flex; flex: 1 1 260px; height: 56px; padding: 6px; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 20px rgba(18, 105, 176, 0.13); }
+.tool-preview img { flex: 1 1 0; min-width: 0; width: 0; height: 100%; object-fit: contain; border-radius: 4px; }
 .primary-button, .secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; }
 .button-icon { display: block; flex: 0 0 32px; width: 32px; height: 32px; }
 .voice-status { flex-basis: 100%; margin: 0; color: white; text-align: right; }
