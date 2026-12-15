@@ -530,3 +530,24 @@ input:focus-visible {
     height: 180px;
   }
 }
+
+.start-controls { margin: 26px 0 20px; }
+.primary-button, .secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; }
+.button-icon { display: block; flex: 0 0 32px; width: 32px; height: 32px; }
+.voice-status { flex-basis: 100%; margin: 0; color: white; text-align: right; }
+.voice-status:empty { display: none; }
+.game-view[hidden] { display: none; }
+body.playing { overflow: hidden; }
+body.playing .game-view { position: fixed; z-index: 20; inset: 0; overflow: auto; padding: 12px clamp(12px, 2vw, 28px) 24px; background: var(--page); }
+body.playing .mode-tabs { margin: 0 0 10px; }
+body.playing .status-band { padding: 10px 16px; }
+body.playing .score-box { min-height: 52px; }
+body.playing .controls { margin: 10px 0; }
+body.playing .activity-panel { min-height: 45vh; }
+body.playing .feedback { margin-top: 10px; }
+@media (max-width: 780px) {
+  .voice-status { text-align: left; }
+  body.playing .status-band { grid-template-columns: 1fr auto; gap: 8px; }
+  body.playing .score-box { width: auto; padding: 4px 10px; }
+  body.playing .controls > * { flex: 1 1 140px; }
+}

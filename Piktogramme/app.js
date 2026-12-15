@@ -8,7 +8,7 @@ const groups = {
 const state = {
   mode: "discover", score: 0, selectedGroups: new Set(Object.keys(groups)),
   selectedSigns: new Set(signs.map(sign => sign.id)), current: null, memorySequence: [], memoryIndex: 0,
-  voices: [], speechUnlocked: false, currentUtterance: null, speechTimer: null
+  voices: [], speechUnlocked: false, currentUtterance: null, pendingSpeech: null, speechToken: 0, playing: false
 };
 
 const $ = selector => document.querySelector(selector);
@@ -16,6 +16,8 @@ const panel = $("#activity-panel");
 const taskText = $("#task-text");
 const feedback = $("#feedback");
 const autoSpeak = $("#auto-speak");
+const voiceStatus = $("#voice-status");
+const gameView = $("#game-view");
 
 function activeSigns() {
   return signs.filter(sign => state.selectedGroups.has(sign.group) && state.selectedSigns.has(sign.id));
@@ -23,34 +25,44 @@ function activeSigns() {
 function shuffle(items) { return [...items].sort(() => Math.random() - .5); }
 function random(items) { return items[Math.floor(Math.random() * items.length)]; }
 function image(sign) { return `Bilder/${encodeURIComponent(sign.file)}`; }
-function loadVoices() { state.voices = window.speechSynthesis?.getVoices?.() || []; return state.voices; }
-function selectedGermanVoice() {
-  return state.voices.find(voice => /^de-DE$/i.test(voice.lang) && voice.localService)
-    || state.voices.find(voice => /^de-DE$/i.test(voice.lang))
-    || state.voices.find(voice => /^de/i.test(voice.lang))
-    || null;
+function loadVoices() {
+  if ("speechSynthesis" in window) state.voices = window.speechSynthesis.getVoices();
 }
-function speak(text, retry = true) {
-  state.currentSpeech = text;
-  if (!text || !("speechSynthesis" in window) || !state.speechUnlocked) return;
-  clearTimeout(state.speechTimer);
-  const synth = window.speechSynthesis;
-  synth.cancel();
-  synth.resume();
+function unlockSpeech() { state.speechUnlocked = true; loadVoices(); }
+function speak(text, bypassLock = false) {
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+    voiceStatus.textContent = "Sprachausgabe nicht verfügbar. Bitte Lautstärke und Browsereinstellungen prüfen.";
+    setFeedback(voiceStatus.textContent, "try");
+    return;
+  }
+  if (!text) return;
+  if (!state.speechUnlocked && !bypassLock) { state.pendingSpeech = text; return; }
+  state.pendingSpeech = null;
+  const token = ++state.speechToken;
+  window.speechSynthesis.cancel();
+  loadVoices();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "de-DE"; utterance.rate = .88;
-  utterance.volume = 1;
-  utterance.voice = selectedGermanVoice();
+  utterance.lang = "de-DE";
+  utterance.rate = 0.9;
+  const voice = state.voices.find(v => v.lang?.toLowerCase() === "de-de")
+    || state.voices.find(v => v.lang?.toLowerCase().startsWith("de"));
+  if (voice) utterance.voice = voice;
+  state.currentUtterance = utterance;
+  utterance.onend = () => { if (token === state.speechToken) state.currentUtterance = null; };
   utterance.onerror = event => {
-    if (retry && event.error !== "canceled" && event.error !== "interrupted") {
-      state.speechTimer = setTimeout(() => { loadVoices(); speak(text, false); }, 250);
+    if (token !== state.speechToken) return;
+    state.currentUtterance = null;
+    if (!["interrupted", "canceled"].includes(event.error)) {
+      voiceStatus.textContent = "Die Sprachausgabe konnte gerade nicht gestartet werden.";
+      setFeedback(voiceStatus.textContent, "try");
     }
   };
-  state.currentUtterance = utterance;
-  // Ein kurzer Abstand nach cancel() verhindert, dass Edge die neue Ansage verschluckt.
-  state.speechTimer = setTimeout(() => { synth.resume(); synth.speak(utterance); }, 80);
+  try { window.speechSynthesis.resume(); window.speechSynthesis.speak(utterance); }
+  catch (error) {
+    voiceStatus.textContent = "Die Sprachausgabe konnte gerade nicht gestartet werden.";
+    setFeedback(voiceStatus.textContent, "try");
+  }
 }
-function unlockSpeech() { state.speechUnlocked = true; loadVoices(); window.speechSynthesis?.resume?.(); }
 function announce(text) { state.currentSpeech = text; if (autoSpeak.checked) speak(text); }
 function setFeedback(text, kind = "") { feedback.textContent = text; feedback.className = `feedback ${kind}`; }
 function setTask(text) { taskText.textContent = text; }
@@ -69,9 +81,10 @@ function renderCategoryChips() {
     button.className = `category-chip ${group.color} ${state.selectedGroups.has(key) ? "active" : ""}`;
     button.innerHTML = `<span class="shape"></span><span><strong>${group.name}</strong><small>${signs.filter(s => s.group === key).length} Zeichen</small></span>`;
     button.addEventListener("click", () => {
-      if (state.selectedGroups.has(key) && state.selectedGroups.size === 1) { setFeedback("Mindestens eine Gruppe muss ausgewählt sein.", "try"); return; }
+      if (state.selectedGroups.has(key) && state.selectedGroups.size === 1) { $("#selection-info").textContent = "Mindestens eine Gruppe muss ausgewählt sein."; return; }
+      if (state.selectedGroups.has(key) && activeSigns().filter(sign => sign.group !== key).length < 2) { $("#selection-info").textContent = "Wähle mindestens zwei Zeichen aus."; return; }
       state.selectedGroups.has(key) ? state.selectedGroups.delete(key) : state.selectedGroups.add(key);
-      renderCategoryChips(); updateSelectionInfo(); nextTask();
+      renderCategoryChips(); updateSelectionInfo(); if (!$("#sign-picker").hidden) renderPicker();
     }); area.append(button);
   });
 }
@@ -84,9 +97,9 @@ function renderPicker() {
     const label = document.createElement("label"); label.className = "picker-item";
     label.innerHTML = `<input type="checkbox" ${state.selectedSigns.has(sign.id) ? "checked" : ""}><img src="${image(sign)}" alt=""><span>${sign.name}</span>`;
     label.querySelector("input").addEventListener("change", event => {
-      if (!event.target.checked && activeSigns().length === 2) { event.target.checked = true; setFeedback("Wähle mindestens zwei Zeichen aus.", "try"); return; }
+      if (!event.target.checked && activeSigns().length === 2) { event.target.checked = true; $("#selection-info").textContent = "Wähle mindestens zwei Zeichen aus."; return; }
       event.target.checked ? state.selectedSigns.add(sign.id) : state.selectedSigns.delete(sign.id);
-      updateSelectionInfo(); nextTask();
+      updateSelectionInfo();
     }); picker.append(label);
   });
 }
@@ -95,7 +108,7 @@ function drawDiscover() {
   setTask("Tippe auf ein Zeichen. Du hörst die Bedeutung."); setFeedback("Schau dir die Zeichen in Ruhe an.");
   panel.className = "activity-panel sign-grid"; panel.innerHTML = "";
   activeSigns().forEach(sign => { const button = card(sign, { meaning: true }); button.onclick = () => { setFeedback(`${sign.name}: ${sign.meaning}`, "good"); announce(`${sign.name}. ${sign.meaning}`); }; panel.append(button); });
-  state.currentSpeech = "Tippe auf ein Zeichen. Du hörst die Bedeutung.";
+  announce("Tippe auf ein Zeichen. Du hörst die Bedeutung.");
 }
 function drawName() {
   const all = activeSigns(), answer = random(all);
@@ -167,9 +180,33 @@ function nextTask() {
 document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => { state.mode = tab.dataset.mode; document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t === tab)); nextTask(); }));
 $("#repeat").onclick = () => { unlockSpeech(); speak(state.currentSpeech || taskText.textContent); };
 $("#next").onclick = () => { unlockSpeech(); nextTask(); };
-$("#voice-test").onclick = () => { unlockSpeech(); speak("Hallo! Ich lese dir die Aufgaben vor."); setFeedback("Die Stimme ist bereit.", "good"); };
+$("#voice-test").onclick = () => { unlockSpeech(); voiceStatus.textContent = "Stimmtest gestartet. Bitte Lautstärke prüfen, falls du nichts hörst."; speak("Hallo. Ich helfe dir beim Üben der Piktogramme."); };
 $("#choose-signs").onclick = () => { const picker = $("#sign-picker"); picker.hidden = !picker.hidden; $("#choose-signs").textContent = picker.hidden ? "Zeichen auswählen" : "Auswahl schließen"; if (!picker.hidden) renderPicker(); };
-// Touchscreens und Edge-Kioskgeräte liefern je nach Konfiguration unterschiedliche Eingabe-Ereignisse.
-["pointerdown", "touchstart", "keydown", "click"].forEach(type => window.addEventListener(type, unlockSpeech, { passive: true }));
-if ("speechSynthesis" in window) { loadVoices(); speechSynthesis.addEventListener("voiceschanged", loadVoices); }
-renderCategoryChips(); updateSelectionInfo(); drawDiscover();
+$("#start-game").onclick = () => {
+  unlockSpeech();
+  state.playing = true;
+  state.score = 0;
+  $("#score").textContent = "0";
+  gameView.hidden = false;
+  document.body.classList.add("playing");
+  nextTask();
+  $("#leave-game").focus();
+};
+function leaveGame() {
+  state.playing = false;
+  state.speechToken++;
+  state.pendingSpeech = null;
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  gameView.hidden = true;
+  document.body.classList.remove("playing");
+  $("#start-game").focus();
+}
+$("#leave-game").onclick = leaveGame;
+document.addEventListener("keydown", event => { if (event.key === "Escape" && state.playing) leaveGame(); });
+if ("speechSynthesis" in window) {
+  loadVoices();
+  window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
+  window.addEventListener("pageshow", loadVoices);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadVoices(); });
+}
+renderCategoryChips(); updateSelectionInfo();
