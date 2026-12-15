@@ -16,7 +16,7 @@
       </div>
 
       <div class="voice-panel" aria-label="Sprachausgabe">
-        <button class="secondary-button" id="voice-test" type="button">Stimme testen</button>
+        <button class="secondary-button" id="voice-test" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 12h5l7-6v20l-7-6H5zM21 12c2 2 2 6 0 8M24 8c5 4 5 12 0 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Stimme testen</span></button>
         <label class="voice-toggle">
           <input id="auto-speak" type="checkbox" checked>
           <span>Automatisch sprechen</span>
@@ -24,6 +24,12 @@
       </div>
     </section>
 
+    <section class="start-controls">
+      <button class="primary-button" id="start-game" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="currentColor" opacity=".18"/><path d="M12 8.5v15l12-7.5z" fill="currentColor"/></svg><span>Spiel starten</span></button>
+      <p class="small-note">Drücke auf „Spiel starten“, um loszulegen.</p>
+    </section>
+
+    <div id="game-view" class="game-view" hidden>
     <nav class="mode-tabs" aria-label="Lernmodus auswählen">
       <button class="tab" type="button" data-mode="learn">Lernen</button>
       <button class="tab" type="button" data-mode="find">Farbe finden</button>
@@ -44,8 +50,9 @@
     </section>
 
     <section class="controls" aria-label="Training steuern">
-      <button class="primary-button" id="repeat" type="button">Nochmal hören</button>
-      <button class="secondary-button" id="next" type="button">Neue Aufgabe</button>
+      <button class="secondary-button" id="leave-game" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15 16 5l12 10M8 13v13h16V13M13 26v-8h6v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Zurück zur Übersicht</span></button>
+      <button class="primary-button" id="repeat" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 12h5l7-6v20l-7-6H5zM21 12c2 2 2 6 0 8M24 8c5 4 5 12 0 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Nochmal hören</span></button>
+      <button class="secondary-button" id="next" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M26 16a10 10 0 1 1-3-7M26 4v7h-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Neue Aufgabe</span></button>
       <select id="level-filter" aria-label="Schwierigkeit auswählen">
         <option value="basic">Grundfarben</option>
         <option value="more">Mehr Farben</option>
@@ -56,6 +63,7 @@
 
     <section class="activity-panel" id="activity-panel" aria-label="Lernbereich"></section>
     <section class="feedback" id="feedback" aria-live="assertive">Bereit.</section>
+    </div>
     <footer class="site-credit">
       Entwickelt und Erstellt mit Schülern der Jakob‑Muth‑Schule Nürnberg - Rolfy Hientz ·
       <a href="mailto:hientzr@jms.lhnbg.de">hientzr@jms.lhnbg.de</a>

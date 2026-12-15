@@ -95,7 +95,8 @@ const state = {
   current: null,
   voices: [],
   speechUnlocked: false,
-  speechPrimed: false,
+  playing: false,
+  taskVersion: 0,
   pendingSpeech: null,
   speechToken: 0,
   objectStarted: false,
@@ -103,6 +104,9 @@ const state = {
   sequence: []
 };
 
+const startButton = document.querySelector("#start-game");
+const leaveButton = document.querySelector("#leave-game");
+const gameView = document.querySelector("#game-view");
 const panel = document.querySelector("#activity-panel");
 const taskText = document.querySelector("#task-text");
 const feedback = document.querySelector("#feedback");
@@ -118,132 +122,66 @@ function activeColors() {
   return colors.filter((color) => levelGroups[state.level].includes(color.level));
 }
 
-function flushPendingSpeech() {
-  if (!state.pendingSpeech) {
-    return;
-  }
-  const pending = state.pendingSpeech;
-  state.pendingSpeech = null;
-  speak(pending.text, true, pending.options);
-}
-
-function queueSpeech(text, options = {}) {
-  state.pendingSpeech = { text, options };
-}
-
 function pickGermanVoice() {
   return state.voices.find((voice) => voice.lang?.toLowerCase() === "de-de")
     || state.voices.find((voice) => voice.lang?.toLowerCase().startsWith("de"))
-    || state.voices[0]
     || null;
 }
 
 function loadVoices() {
-  if (!("speechSynthesis" in window)) {
-    return;
-  }
-  const voices = window.speechSynthesis.getVoices();
-  if (Array.isArray(voices) && voices.length > 0) {
-    state.voices = voices;
-  }
-}
-
-function primeSpeech() {
-  if (!("speechSynthesis" in window) || state.speechPrimed) {
-    return;
-  }
-  state.speechPrimed = true;
-  try {
-    const utterance = new SpeechSynthesisUtterance(" ");
-    utterance.lang = "de-DE";
-    utterance.volume = 0;
-    const germanVoice = pickGermanVoice();
-    if (germanVoice) {
-      utterance.voice = germanVoice;
-    }
-    window.speechSynthesis.speak(utterance);
-  } catch (error) {
-    state.speechPrimed = false;
-  }
+  if ("speechSynthesis" in window) state.voices = window.speechSynthesis.getVoices();
 }
 
 function unlockSpeech() {
-  if (!("speechSynthesis" in window)) {
-    return;
-  }
   state.speechUnlocked = true;
   loadVoices();
-  window.speechSynthesis.resume();
-  if (!state.speechPrimed && !state.pendingSpeech) {
-    primeSpeech();
-  }
-  flushPendingSpeech();
 }
 
 function speak(text, bypassLock = false, options = {}) {
-  const { interrupt = true, onend = null, retry = true } = options;
-
-  if (!("speechSynthesis" in window)) {
-    setFeedback("Dieser Browser unterstützt hier keine Sprachausgabe.", "try");
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+    setFeedback("Sprachausgabe nicht verfügbar. Bitte Lautstärke und Browsereinstellungen prüfen.", "try");
+    if (options.onend) options.onend();
     return;
   }
-
-  if (!text) {
-    return;
-  }
-
+  if (!text) return;
   if (!state.speechUnlocked && !bypassLock) {
-    queueSpeech(text, options);
+    state.pendingSpeech = { text, options };
     return;
   }
-
-  loadVoices();
-
-  if (interrupt) {
-    window.speechSynthesis.cancel();
-  }
-  window.speechSynthesis.resume();
-  const utterance = new SpeechSynthesisUtterance(text);
+  state.pendingSpeech = null;
   const token = ++state.speechToken;
+  window.speechSynthesis.cancel();
+  loadVoices();
+  const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "de-DE";
   utterance.rate = 0.9;
-  utterance.pitch = 1;
-  utterance.volume = 1;
-  const germanVoice = pickGermanVoice();
-  if (germanVoice) {
-    utterance.voice = germanVoice;
-  }
+  const voice = pickGermanVoice();
+  if (voice) utterance.voice = voice;
+  state.currentUtterance = utterance;
   utterance.onend = () => {
-    if (token !== state.speechToken) {
-      return;
-    }
-    if (typeof onend === "function") {
-      onend();
-    }
+    if (token !== state.speechToken) return;
+    state.currentUtterance = null;
+    if (options.onend) options.onend();
   };
   utterance.onerror = (event) => {
-    if (retry && ["interrupted", "canceled", "audio-busy"].includes(event?.error)) {
-      window.setTimeout(() => {
-        speak(text, true, { ...options, retry: false });
-      }, 120);
-      return;
+    if (token !== state.speechToken) return;
+    state.currentUtterance = null;
+    if (!["interrupted", "canceled"].includes(event.error)) {
+      setFeedback("Die Sprachausgabe konnte gerade nicht gestartet werden.", "try");
     }
-    setFeedback("Die Sprachausgabe konnte gerade nicht gestartet werden.", "try");
-    if (typeof onend === "function") {
-      onend();
-    }
+    if (options.onend) options.onend();
   };
+  window.speechSynthesis.resume();
   window.speechSynthesis.speak(utterance);
 }
 
 function speakAndContinue(text, callback, pause = 700) {
-  speak(text, false, {
-    onend: () => {
-      window.setTimeout(() => {
-        callback();
-      }, pause);
-    }
-  });
+  const version = state.taskVersion;
+  const proceed = () => window.setTimeout(() => {
+    if (state.playing && version === state.taskVersion) callback();
+  }, pause);
+  if (autoSpeak.checked) speak(text, false, { onend: proceed });
+  else proceed();
 }
 
 function setFeedback(text, kind = "") {
@@ -366,7 +304,7 @@ function drawFind() {
         return;
       }
       setFeedback(`Das war ${selected.name}. Suche ${answer.name}.`, "try");
-      speak(`Das war ${selected.name}. Suche ${answer.name}.`);
+      if (autoSpeak.checked) speak(`Das war ${selected.name}. Suche ${answer.name}.`);
     }, true));
   });
 
@@ -397,11 +335,11 @@ function drawListen() {
         return;
       }
       setFeedback("Höre nochmal genau hin.", "try");
-      speak(`Das war ${selected.name}. Höre nochmal genau hin.`);
+      if (autoSpeak.checked) speak(`Das war ${selected.name}. Höre nochmal genau hin.`);
     }, true));
   });
 
-  speak(state.current.prompt);
+  if (autoSpeak.checked) speak(state.current.prompt);
 }
 
 function drawSequence() {
@@ -432,7 +370,7 @@ function drawSequence() {
       button.classList.add(isCorrect ? "correct" : "wrong");
       if (!isCorrect) {
         setFeedback(`Jetzt wäre ${expected.name} dran.`, "try");
-        speak(`Jetzt wäre ${expected.name} dran.`);
+        if (autoSpeak.checked) speak(`Jetzt wäre ${expected.name} dran.`);
         return;
       }
 
@@ -447,7 +385,7 @@ function drawSequence() {
       }
 
       setFeedback(`Richtig. Jetzt ${state.sequence[state.sequenceIndex].name}.`, "good");
-      speak(`Richtig. Jetzt ${state.sequence[state.sequenceIndex].name}.`);
+      if (autoSpeak.checked) speak(`Richtig. Jetzt ${state.sequence[state.sequenceIndex].name}.`);
     }));
   });
 
@@ -497,7 +435,7 @@ function drawObjectColor() {
         return;
       }
       setFeedback(`${selected.name} passt hier nicht. Versuche es noch einmal.`, "try");
-      speak(`${selected.name} passt hier nicht. Versuche es noch einmal.`);
+      if (autoSpeak.checked) speak(`${selected.name} passt hier nicht. Versuche es noch einmal.`);
     }));
   });
 
@@ -508,6 +446,7 @@ function drawObjectColor() {
 }
 
 function nextTask() {
+  state.taskVersion += 1;
   if (state.mode === "find") {
     drawFind();
     return;
@@ -560,9 +499,35 @@ function showWichtel() {
     </div>
   `;
   document.body.append(wichtel);
-  speak("Das hast du prima gemacht!");
+  if (autoSpeak.checked) speak("Das hast du prima gemacht!");
   window.setTimeout(() => wichtel.remove(), 4400);
 }
+
+startButton.addEventListener("click", () => {
+  unlockSpeech();
+  state.playing = true;
+  gameView.hidden = false;
+  document.body.classList.add("playing");
+  state.score = 0;
+  score.textContent = "0";
+  nextTask();
+  leaveButton.focus();
+});
+
+function leaveGame() {
+  state.playing = false;
+  state.taskVersion += 1;
+  state.speechToken += 1;
+  state.pendingSpeech = null;
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  gameView.hidden = true;
+  document.body.classList.remove("playing");
+  startButton.focus();
+}
+leaveButton.addEventListener("click", leaveGame);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.playing) leaveGame();
+});
 
 tabs.forEach((tab) => {
   tab.addEventListener("click", () => updateMode(tab.dataset.mode));
@@ -600,5 +565,3 @@ if ("speechSynthesis" in window) {
   window.addEventListener("keydown", unlockSpeech, { once: true });
   window.addEventListener("touchstart", unlockSpeech, { once: true });
 }
-
-drawLearn();
