@@ -9,6 +9,7 @@ const targetScore = 10;
 
 const state = {
   score: 0,
+  speed: 1,
   voices: [],
   speechUnlocked: false,
   pendingSpeech: null,
@@ -279,6 +280,17 @@ function addPoint() {
   }
 }
 
+function applyBalloonSpeed(balloon) {
+  const animations = typeof balloon.getAnimations === "function" ? balloon.getAnimations() : [];
+  const rise = animations.find((animation) => animation.animationName === "balloon-rise");
+  if (rise) {
+    if (typeof rise.updatePlaybackRate === "function") rise.updatePlaybackRate(state.speed);
+    else rise.playbackRate = state.speed;
+  } else {
+    balloon.style.setProperty("--balloon-duration", `${Number(balloon.dataset.duration) / state.speed}s`);
+  }
+}
+
 function spawnBalloon() {
   if (state.finished) {
     return;
@@ -294,6 +306,7 @@ function spawnBalloon() {
   balloon.type = "button";
   balloon.className = "balloon";
   balloon.dataset.id = `${state.round}-${++state.balloonId}`;
+  balloon.dataset.duration = duration;
   balloon.setAttribute("aria-label", color.name);
   balloon.style.left = `${left}px`;
   balloon.style.width = `${size}px`;
@@ -327,6 +340,7 @@ function spawnBalloon() {
   });
 
   board.append(balloon);
+  applyBalloonSpeed(balloon);
 }
 
 function startRound() {
@@ -349,13 +363,27 @@ function startRound() {
           <span id="balloon-color-text">Los geht's!</span>
         </div>
       </div>
+      <style>
+        .speed-control { display: grid; grid-template-columns: auto minmax(100px, 180px) auto; align-items: center; gap: 8px; padding: 6px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; font-weight: 800; }
+        .speed-control input { width: 100%; accent-color: var(--accent); cursor: pointer; }
+        .speed-control output { min-width: 3.5em; text-align: right; }
+        @media (max-width: 480px) { .speed-control { width: 100%; grid-template-columns: auto minmax(80px, 1fr) auto; } }
+      </style>
       <div class="game-controls">
         <button class="primary-button" id="play-again" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M26 16a10 10 0 1 1-3-7M26 4v7h-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Neu starten</span></button>
+        <label class="speed-control" for="balloon-speed"><span>Geschwindigkeit</span><input id="balloon-speed" type="range" min="50" max="200" step="10" value="${Math.round(state.speed * 100)}" aria-valuetext="${Math.round(state.speed * 100)} Prozent"><output id="speed-value" for="balloon-speed">${Math.round(state.speed * 100)} %</output></label>
         <button class="secondary-button" id="leave-game" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15 16 5l12 10M8 13v13h16V13M13 26v-8h6v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Zurück zur Übersicht</span></button>
       </div>
       <div class="balloon-board" id="balloon-board" aria-label="Ballonspielbereich"></div>
     </section>
   `;
+  const speedSlider = panel.querySelector("#balloon-speed");
+  speedSlider.addEventListener("input", () => {
+    state.speed = Number(speedSlider.value) / 100;
+    panel.querySelector("#speed-value").textContent = `${speedSlider.value} %`;
+    speedSlider.setAttribute("aria-valuetext", `${speedSlider.value} Prozent`);
+    panel.querySelectorAll(".balloon:not(.is-popped)").forEach(applyBalloonSpeed);
+  });
   panel.querySelector("#play-again").addEventListener("click", startRound);
   panel.querySelector("#leave-game").addEventListener("click", leaveGame);
   panel.querySelector("#leave-game").focus();
