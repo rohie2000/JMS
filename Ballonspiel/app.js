@@ -5,11 +5,32 @@ const balloonColors = [
   { name: "Grün", hex: "#2a9d8f" }
 ];
 
+const extraBalloonColors = [
+  { name: "Türkis", hex: "#00b4b4" },
+  { name: "Lila", hex: "#8338ec" },
+  { name: "Orange", hex: "#f77f00" },
+  { name: "Rosa", hex: "#e85c9b" },
+  { name: "Braun", hex: "#8d5524" }
+];
+
+const shadeBalloonColors = [
+  { name: "Hellgrün", hex: "#95d5b2" },
+  { name: "Dunkelgrün", hex: "#1b5e20" },
+  { name: "Hellrot", hex: "#ff7b7b" },
+  { name: "Dunkelrot", hex: "#8b1e2d" },
+  { name: "Sonnengelb", hex: "#ffc82e" },
+  { name: "Hellblau", hex: "#8ecae6" },
+  { name: "Dunkelblau", hex: "#123c86" },
+  { name: "Helllila", hex: "#cdb4db" }
+];
+
 const targetScore = 10;
 
 const state = {
   score: 0,
   speed: 1,
+  colorMode: "basic",
+  colorBag: [],
   voices: [],
   speechUnlocked: false,
   pendingSpeech: null,
@@ -28,6 +49,7 @@ const repeatButton = document.querySelector("#repeat");
 const restartButton = document.querySelector("#restart");
 const voiceTestButton = document.querySelector("#voice-test");
 const autoSpeak = document.querySelector("#auto-speak");
+document.querySelector(".intro").textContent = "Fange bunte Ballone. Wähle Grundfarben oder entdecke weitere Farben.";
 
 function setFeedback(text, kind = "") {
   feedback.textContent = text;
@@ -42,6 +64,76 @@ function setScore(value) {
 function pickRandom(items) {
   return items[Math.floor(Math.random() * items.length)];
 }
+
+function colorModeLabel() {
+  return { basic: "Grundfarben", extended: "Mehr Farben", shades: "Farbtöne" }[state.colorMode];
+}
+
+function colorInstructions() {
+  if (state.colorMode === "basic") return "Fange Ballone in Rot, Blau, Gelb und Grün.";
+  if (state.colorMode === "shades") return "Fange Ballone in hellen und dunklen Farbtönen, zum Beispiel Hellgrün, Dunkelrot und Sonnengelb.";
+  return "Fange bunte Ballone. Entdecke auch Türkis, Lila, Orange, Rosa und Braun.";
+}
+
+function nextBalloonColor() {
+  if (!state.colorBag.length) {
+    const palette = state.colorMode === "basic" ? balloonColors
+      : state.colorMode === "shades" ? shadeBalloonColors
+      : [...balloonColors, ...extraBalloonColors];
+    state.colorBag = [...palette];
+    for (let i = state.colorBag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [state.colorBag[i], state.colorBag[j]] = [state.colorBag[j], state.colorBag[i]];
+    }
+  }
+  return state.colorBag.pop();
+}
+
+function colorModeButtons() {
+  return `<div class="color-mode-buttons" role="group" aria-label="Farbauswahl">
+    <button type="button" data-color-mode="basic" aria-pressed="${state.colorMode === "basic"}">Grundfarben</button>
+    <button type="button" data-color-mode="extended" aria-pressed="${state.colorMode === "extended"}">Mehr Farben</button>
+    <button type="button" data-color-mode="shades" aria-pressed="${state.colorMode === "shades"}">Farbtöne</button>
+  </div>`;
+}
+
+function updateColorMode(mode) {
+  if (mode === state.colorMode) return;
+  state.colorMode = mode;
+  state.colorBag = [];
+  document.querySelectorAll("[data-color-mode]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.colorMode === mode));
+  });
+  taskText.textContent = colorInstructions();
+  const heading = panel.querySelector("#balloon-heading");
+  if (heading) heading.textContent = `Fange die Ballone: ${colorModeLabel()}`;
+  if (document.body.classList.contains("playing") && !state.finished) {
+    panel.querySelectorAll(".balloon").forEach((balloon) => balloon.remove());
+    spawnBalloon();
+  }
+  setFeedback(`Ausgewählt: ${colorModeLabel()}.`, "good");
+  if (autoSpeak.checked) speak(colorInstructions());
+}
+
+const colorModeStyle = document.createElement("style");
+colorModeStyle.textContent = `
+  .color-mode-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .color-mode-buttons button { min-height: 48px; padding: 8px 14px; border: 2px solid #1269b0; border-radius: 8px; background: #fff; color: #0b4f88; font: inherit; font-weight: 800; cursor: pointer; }
+  .color-mode-buttons button[aria-pressed="true"] { background: #1269b0; color: #fff; }
+  .balloon.shade-balloon span { max-width: 90%; padding: 2px 3px; border-radius: 4px; background: rgba(0, 0, 0, 0.7); font-size: 0.75rem; overflow-wrap: anywhere; }
+  .color-mode-buttons button:focus-visible { outline: 3px solid #111827; outline-offset: 3px; }
+`;
+document.head.append(colorModeStyle);
+const colorModeControl = document.createElement("div");
+colorModeControl.innerHTML = colorModeButtons();
+repeatButton.before(colorModeControl);
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-color-mode]");
+  if (button) {
+    unlockSpeech();
+    updateColorMode(button.dataset.colorMode);
+  }
+});
 
 function pickGermanVoice() {
   return state.voices.find((voice) => voice.lang?.toLowerCase() === "de-de")
@@ -296,7 +388,7 @@ function spawnBalloon() {
     return;
   }
   const board = document.querySelector("#balloon-board");
-  const color = pickRandom(balloonColors);
+  const color = nextBalloonColor();
   const balloon = document.createElement("button");
   const size = 84 + Math.round(Math.random() * 24);
   const boardWidth = board.clientWidth || 720;
@@ -304,7 +396,7 @@ function spawnBalloon() {
   const duration = 4.8 + Math.random() * 2.8;
 
   balloon.type = "button";
-  balloon.className = "balloon";
+  balloon.className = state.colorMode === "shades" ? "balloon shade-balloon" : "balloon";
   balloon.dataset.id = `${state.round}-${++state.balloonId}`;
   balloon.dataset.duration = duration;
   balloon.setAttribute("aria-label", color.name);
@@ -345,17 +437,18 @@ function spawnBalloon() {
 
 function startRound() {
   clearRound();
+  state.colorBag = [];
   document.body.classList.add("playing");
   state.round += 1;
   setScore(0);
-  taskText.textContent = "Fange Ballone in Rot, Blau, Gelb und Grün.";
+  taskText.textContent = colorInstructions();
   setFeedback("Tippe die aufsteigenden Ballone an.", "good");
   panel.innerHTML = `
     <section class="balloon-shell">
       <div class="balloon-info">
         <div>
           <p class="status-label">Ballonspiel</p>
-          <h2>Fange die Grundfarben</h2>
+          <h2 id="balloon-heading">Fange die Ballone: ${colorModeLabel()}</h2>
           <p class="small-note">Tippe einen Ballon an. Er platzt mit Feuerwerk, Ballonteile fliegen weg, die Farbe wird gesagt und du sammelst Punkte bis 10.</p>
         </div>
         <div class="balloon-status">
@@ -370,6 +463,7 @@ function startRound() {
         @media (max-width: 480px) { .speed-control { width: 100%; grid-template-columns: auto minmax(80px, 1fr) auto; } }
       </style>
       <div class="game-controls">
+        ${colorModeButtons()}
         <button class="primary-button" id="play-again" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M26 16a10 10 0 1 1-3-7M26 4v7h-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Neu starten</span></button>
         <label class="speed-control" for="balloon-speed"><span>Geschwindigkeit</span><input id="balloon-speed" type="range" min="50" max="200" step="10" value="${Math.round(state.speed * 100)}" aria-valuetext="${Math.round(state.speed * 100)} Prozent"><output id="speed-value" for="balloon-speed">${Math.round(state.speed * 100)} %</output></label>
         <button class="secondary-button" id="leave-game" type="button"><svg class="button-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15 16 5l12 10M8 13v13h16V13M13 26v-8h6v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Zurück zur Übersicht</span></button>
@@ -390,7 +484,7 @@ function startRound() {
   spawnBalloon();
   state.intervalId = window.setInterval(spawnBalloon, 950);
   if (autoSpeak.checked) {
-    speak("Fange die Ballone. Höre die Grundfarben und sammle bis zehn Punkte.");
+    speak(`${colorInstructions()} Sammle bis zehn Punkte.`);
   }
 }
 
@@ -413,7 +507,7 @@ document.addEventListener("keydown", (event) => {
 
 repeatButton.addEventListener("click", () => {
   unlockSpeech();
-  speak("Fange die Ballone in Rot, Blau, Gelb und Grün.");
+  speak(colorInstructions());
 });
 
 restartButton.addEventListener("click", () => {
@@ -423,7 +517,7 @@ restartButton.addEventListener("click", () => {
 
 voiceTestButton.addEventListener("click", () => {
   unlockSpeech();
-  speak("Hallo. Wir spielen jetzt das Ballonspiel mit Grundfarben.");
+  speak("Hallo. Wir spielen jetzt das Ballonspiel mit bunten Farben.");
 });
 
 if ("speechSynthesis" in window) {
