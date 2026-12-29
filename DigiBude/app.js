@@ -11,10 +11,10 @@ const cables=[
  {name:'Ethernet',img:'Ethernet-2.png',level:3,desc:'Ein Ethernet-Kabel verbindet ein Gerät mit einem Netzwerk. Der Stecker hat eine kleine Lasche.'}
 ];
 const signs=[
- {name:'Warnung vor Strom',img:'../Piktogramme/bilder/Warnung_vor_elektrischer_Spannung.png',desc:'Achtung: Hier kann elektrische Spannung gefährlich sein.'},
- {name:'Allgemeine Warnung',img:'../Piktogramme/bilder/Warnung_allgemein.png',desc:'Achtung: Hier gibt es eine Gefahr. Achte auf weitere Hinweise.'},
- {name:'Erste Hilfe',img:'../Piktogramme/bilder/Rettungszeichen_Erste_Hilfe.png',desc:'Hier findest du Hilfe oder Material für die Erste Hilfe.'},
- {name:'Anleitung beachten',img:'../Piktogramme/bilder/Gebotszeichen_Anleitung_beachten.png',desc:'Lies oder beachte die Anleitung. Frage bei Unsicherheit nach.'}
+ {name:'Warnung vor Strom',img:'../Piktogramme/Bilder/Warnung_vor_elektrischer_Spannung.png',desc:'Achtung: Hier kann elektrische Spannung gefährlich sein.'},
+ {name:'Allgemeine Warnung',img:'../Piktogramme/Bilder/Warnung_allgemein.png',desc:'Achtung: Hier gibt es eine Gefahr. Achte auf weitere Hinweise.'},
+ {name:'Erste Hilfe',img:'../Piktogramme/Bilder/Rettungszeichen_Erste_Hilfe.png',desc:'Hier findest du Hilfe oder Material für die Erste Hilfe.'},
+ {name:'Anleitung beachten',img:'../Piktogramme/Bilder/Gebotszeichen_Anleitung_beachten.png',desc:'Lies oder beachte die Anleitung. Frage bei Unsicherheit nach.'}
 ];
 const qs={
  connect:[
