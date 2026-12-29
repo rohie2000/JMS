@@ -48,12 +48,12 @@ const qs={
  ]
 };
 const safetyImages=[
- {src:'bilder/sicherheit/beschaedigtes-kabel.png',alt:'Beschädigtes Kabel. Eine Person hält Abstand und holt Hilfe.'},
+ {src:'bilder/sicherheit/beschaedigtes-kabel.png?v=2',alt:'Beschädigtes Kabel. Eine Person hält Abstand und holt Hilfe.'},
  {src:'bilder/sicherheit/nasse-haende.png',alt:'Nasse Hände am Waschbecken mit einem trockenen Handtuch.'},
  {src:'bilder/sicherheit/getraenk.png',alt:'Ein Getränk steht nahe bei elektronischen Geräten.'},
- {src:'bilder/sicherheit/hilfe-holen.png',alt:'Eine Person bittet eine Lehrkraft um Hilfe.'},
- {src:'bilder/sicherheit/stolpergefahr.png',alt:'Ein Kabel liegt quer über einem Weg.'},
- {src:'bilder/sicherheit/rauch.png',alt:'Aus einem Gerät steigt Rauch auf. Eine Person hält Abstand und holt Hilfe.'}
+ {src:'bilder/sicherheit/hilfe-holen.png?v=2',alt:'Eine Person bittet eine Lehrkraft um Hilfe.'},
+ {src:'bilder/sicherheit/stolpergefahr.png?v=2',alt:'Ein Kabel liegt quer über einem Weg.'},
+ {src:'bilder/sicherheit/rauch.png?v=2',alt:'Aus einem Gerät steigt Rauch auf. Eine Person hält Abstand und holt Hilfe.'}
 ];
 const ipadSteps=[
  ['Koffer außen ansehen','Schau den iPad-Koffer außen an. Siehst du einen Schaden? Wenn ja: nicht weiterarbeiten und der Lehrkraft Bescheid sagen.'],
